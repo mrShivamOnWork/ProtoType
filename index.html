@@ -1,0 +1,1990 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NodeBoard Pro</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@300;400;500&family=Instrument+Sans:wght@400;500;600;700&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0b0b0e;--surface:#111116;--surface2:#18181f;--surface3:#21212b;
+  --border:#252530;--border2:#32323f;--border3:#42424f;
+  --accent:#00d4aa;--accent-dim:rgba(0,212,170,0.1);--accent-glow:rgba(0,212,170,0.2);
+  --ai:#a78bfa;--ai-dim:rgba(167,139,250,0.1);--ai-glow:rgba(167,139,250,0.22);
+  --amber:#f5a623;--amber-dim:rgba(245,166,35,0.1);
+  --blue:#60a5fa;--blue-dim:rgba(96,165,250,0.1);
+  --red:#ff6b6b;--red-dim:rgba(255,107,107,0.1);
+  --green:#4ade80;--green-dim:rgba(74,222,128,0.1);
+  --text:#e2e2ee;--text-dim:#6b6b88;--text-muted:#32323f;
+  --shadow:0 8px 40px rgba(0,0,0,0.8);--shadow-sm:0 2px 12px rgba(0,0,0,0.5);
+  --radius:12px;--radius-sm:8px;
+}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg)}
+body{font-family:'Instrument Sans',sans-serif;color:var(--text);user-select:none}
+
+/* ── CANVAS ── */
+#app{position:fixed;inset:0;display:flex}
+#canvas-wrap{flex:1;position:relative;overflow:hidden;cursor:default}
+#canvas-wrap::before{
+  content:'';position:absolute;inset:0;pointer-events:none;z-index:0;
+  background-image:radial-gradient(circle,#1c1c28 1.2px,transparent 1.2px);
+  background-size:26px 26px;opacity:.7;
+}
+#svg-layer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+#nodes-layer{position:absolute;top:0;left:0;z-index:2;transform-origin:0 0;will-change:transform}
+
+/* ── SIDEBAR ── */
+#sidebar{
+  width:240px;background:var(--surface);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;z-index:50;flex-shrink:0;
+  transition:width .22s cubic-bezier(.4,0,.2,1);overflow:hidden;
+}
+#sidebar.collapsed{width:0;border-right:none}
+#sb-logo{
+  padding:18px 16px 14px;border-bottom:1px solid var(--border);
+  font-family:'Instrument Serif',serif;font-size:21px;letter-spacing:-.5px;
+  display:flex;align-items:center;gap:8px;white-space:nowrap;
+}
+#sb-logo em{color:var(--accent);font-style:italic}
+#sb-logo span{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--text-dim);margin-top:2px}
+#sb-search-wrap{padding:10px 12px;border-bottom:1px solid var(--border)}
+#sb-search{
+  width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);
+  padding:7px 10px 7px 30px;color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:11px;
+  outline:none;transition:border-color .15s;position:relative;
+}
+#sb-search:focus{border-color:var(--accent)}
+#sb-search-icon{position:absolute;left:22px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--text-dim);pointer-events:none}
+.sb-search-rel{position:relative}
+#sb-section{padding:8px 12px 4px;font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;display:flex;justify-content:space-between;align-items:center}
+#boards-list{flex:1;overflow-y:auto;padding:4px 8px}
+#boards-list::-webkit-scrollbar{width:3px}
+#boards-list::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+.board-item{
+  padding:9px 10px;border-radius:var(--radius-sm);cursor:pointer;margin-bottom:2px;
+  display:flex;align-items:center;gap:8px;transition:background .12s;white-space:nowrap;
+}
+.board-item:hover{background:var(--surface2)}
+.board-item.active{background:var(--surface3);border-left:2px solid var(--accent);padding-left:8px}
+.board-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.board-name{flex:1;font-size:12px;font-weight:500;overflow:hidden;text-overflow:ellipsis}
+.board-tag{font-family:'IBM Plex Mono',monospace;font-size:9px;padding:1px 5px;border-radius:3px;flex-shrink:0}
+.board-del{background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:12px;padding:2px 3px;opacity:0;transition:opacity .12s,color .12s;border-radius:3px}
+.board-item:hover .board-del{opacity:1}
+.board-del:hover{color:var(--red);background:var(--red-dim)}
+#sb-footer{padding:10px 12px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:6px}
+.sb-btn{
+  width:100%;padding:8px 10px;border-radius:var(--radius-sm);border:none;cursor:pointer;
+  font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:500;transition:all .15s;
+  display:flex;align-items:center;gap:6px;
+}
+.sb-btn-accent{background:var(--accent-dim);color:var(--accent);border:1px solid rgba(0,212,170,.2)}
+.sb-btn-accent:hover{background:var(--accent-glow)}
+.sb-btn-ghost{background:transparent;color:var(--text-dim);border:1px solid var(--border)}
+.sb-btn-ghost:hover{background:var(--surface2);color:var(--text)}
+
+/* ── TOPBAR ── */
+#topbar{
+  position:fixed;top:0;left:0;right:0;height:50px;z-index:40;
+  display:flex;align-items:center;gap:6px;padding:0 12px;
+  background:rgba(11,11,14,.85);backdrop-filter:blur(16px);
+  border-bottom:1px solid var(--border);
+}
+#sidebar-toggle{
+  width:34px;height:34px;border:none;background:transparent;color:var(--text-dim);
+  border-radius:var(--radius-sm);cursor:pointer;display:flex;align-items:center;justify-content:center;
+  font-size:16px;transition:all .15s;
+}
+#sidebar-toggle:hover{background:var(--surface2);color:var(--text)}
+#board-title-inp{
+  background:transparent;border:none;outline:none;font-family:'Instrument Serif',serif;
+  font-size:16px;color:var(--text);min-width:120px;max-width:200px;
+  border-bottom:1px solid transparent;transition:border-color .15s;padding:2px 4px;cursor:text;
+}
+#board-title-inp:focus{border-bottom-color:var(--accent)}
+#board-title-inp::placeholder{color:var(--text-dim)}
+.top-sep{width:1px;height:20px;background:var(--border);margin:0 2px}
+.tool-group{display:flex;align-items:center;gap:2px}
+.tb{
+  height:32px;padding:0 10px;border:none;background:transparent;color:var(--text-dim);
+  border-radius:var(--radius-sm);font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:500;
+  cursor:pointer;display:flex;align-items:center;gap:5px;transition:all .15s;white-space:nowrap;
+}
+.tb:hover{background:var(--surface2);color:var(--text)}
+.tb.active{background:var(--accent-dim);color:var(--accent);border:1px solid rgba(0,212,170,.2)}
+.tb.ai-active{background:var(--ai-dim);color:var(--ai);border:1px solid rgba(167,139,250,.2)}
+.tb.amber-active{background:var(--amber-dim);color:var(--amber);border:1px solid rgba(245,166,35,.2)}
+.tb-spacer{flex:1}
+#search-global{
+  height:30px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);
+  padding:0 10px 0 28px;color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:11px;outline:none;
+  width:160px;transition:all .15s;
+}
+#search-global:focus{border-color:var(--accent);width:220px}
+#search-global::placeholder{color:var(--text-dim)}
+.search-wrap{position:relative;display:flex;align-items:center}
+.search-wrap::before{content:'⌕';position:absolute;left:8px;color:var(--text-dim);font-size:13px;pointer-events:none}
+#zoom-disp{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text-dim);min-width:38px;text-align:center}
+
+/* ── NODE BASE ── */
+.node{
+  position:absolute;background:var(--surface);border:1.5px solid var(--border);
+  border-radius:14px;box-shadow:var(--shadow-sm);overflow:visible;
+  transition:border-color .15s,box-shadow .15s;
+}
+.node:hover{border-color:var(--border2)}
+.node.selected{border-color:var(--accent);box-shadow:var(--shadow-sm),0 0 0 3px var(--accent-dim)}
+.node.pinned::after{content:'📌';position:absolute;top:-8px;right:8px;font-size:12px}
+.node-header{
+  padding:9px 12px 8px;display:flex;align-items:center;gap:8px;
+  cursor:move;border-bottom:1px solid var(--border);border-radius:14px 14px 0 0;
+}
+.node-icon{width:20px;height:20px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0}
+.node-title-inp{
+  flex:1;background:transparent;border:none;outline:none;color:var(--text-dim);
+  font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:500;text-transform:uppercase;
+  letter-spacing:.5px;cursor:text;min-width:0;
+}
+.node-title-inp::placeholder{color:var(--text-muted)}
+.node-actions{display:flex;align-items:center;gap:2px;opacity:0;transition:opacity .15s}
+.node:hover .node-actions{opacity:1}
+.node-btn{background:none;border:none;color:var(--text-dim);cursor:pointer;padding:3px 5px;border-radius:4px;font-size:12px;transition:all .12s;line-height:1}
+.node-btn:hover{background:var(--surface3);color:var(--text)}
+.node-btn.danger:hover{background:var(--red-dim);color:var(--red)}
+.node-body{padding:10px 12px 12px}
+
+/* ports */
+.port{
+  position:absolute;width:13px;height:13px;border-radius:50%;
+  background:var(--surface);border:2px solid var(--border2);
+  cursor:crosshair;transition:all .15s;z-index:10;
+}
+.port.left{left:-7px;top:50%;transform:translateY(-50%)}
+.port.right{right:-7px;top:50%;transform:translateY(-50%)}
+.port:hover,.port.hot{border-color:var(--accent);background:var(--accent);transform:translateY(-50%) scale(1.3);box-shadow:0 0 8px var(--accent-glow)}
+.port.left:hover,.port.left.hot{transform:translateY(-50%) scale(1.3)}
+
+/* ── TEXT NODE ── */
+.node-text-area{
+  width:100%;min-height:80px;background:transparent;border:none;outline:none;
+  color:var(--text);font-family:'Instrument Sans',sans-serif;font-size:13px;line-height:1.65;
+  resize:none;cursor:text;
+}
+.node-text-area::placeholder{color:var(--text-muted)}
+
+/* ── CHECKLIST NODE ── */
+.checklist-items{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}
+.check-item{display:flex;align-items:center;gap:8px;padding:4px 0}
+.check-item input[type=checkbox]{
+  width:15px;height:15px;cursor:pointer;accent-color:var(--accent);flex-shrink:0;
+}
+.check-item-label{
+  flex:1;background:transparent;border:none;outline:none;color:var(--text);
+  font-size:12px;line-height:1.4;cursor:text;font-family:'Instrument Sans',sans-serif;
+}
+.check-item-label.done{text-decoration:line-through;color:var(--text-dim)}
+.check-item-del{background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:11px;padding:0 2px;opacity:0;transition:opacity .12s}
+.check-item:hover .check-item-del{opacity:1}
+.check-item-del:hover{color:var(--red)}
+.check-add-btn{
+  display:flex;align-items:center;gap:5px;background:none;border:1px dashed var(--border2);
+  border-radius:6px;padding:5px 8px;color:var(--text-dim);cursor:pointer;
+  font-size:11px;font-family:'IBM Plex Mono',monospace;width:100%;transition:all .15s;
+}
+.check-add-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-dim)}
+
+/* ── CODE NODE ── */
+.code-area{
+  width:100%;min-height:80px;background:var(--surface2);border:1px solid var(--border);
+  border-radius:var(--radius-sm);padding:10px;color:#a8d8a8;
+  font-family:'IBM Plex Mono',monospace;font-size:12px;line-height:1.6;
+  resize:none;outline:none;cursor:text;
+}
+.code-lang-sel{
+  background:var(--surface2);border:1px solid var(--border);border-radius:5px;
+  color:var(--text-dim);font-family:'IBM Plex Mono',monospace;font-size:10px;
+  padding:3px 6px;outline:none;margin-bottom:6px;cursor:pointer;
+}
+.code-copy-btn{
+  margin-top:6px;background:var(--surface2);border:1px solid var(--border);border-radius:5px;
+  color:var(--text-dim);font-family:'IBM Plex Mono',monospace;font-size:10px;
+  padding:4px 8px;cursor:pointer;transition:all .15s;
+}
+.code-copy-btn:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ── URL NODE ── */
+.url-input{
+  width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);
+  padding:7px 10px;color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:11px;outline:none;
+  transition:border-color .15s;margin-bottom:6px;
+}
+.url-input:focus{border-color:var(--accent)}
+.url-preview{
+  background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);
+  padding:10px;display:flex;gap:10px;align-items:flex-start;
+}
+.url-favicon{width:16px;height:16px;border-radius:3px;flex-shrink:0;margin-top:1px}
+.url-info h4{font-size:12px;font-weight:600;color:var(--text);margin-bottom:2px;line-height:1.3}
+.url-info p{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text-dim);word-break:break-all}
+.url-open{
+  display:inline-flex;align-items:center;gap:4px;margin-top:6px;
+  background:var(--accent-dim);border:1px solid rgba(0,212,170,.2);border-radius:5px;
+  padding:3px 8px;color:var(--accent);font-size:10px;font-family:'IBM Plex Mono',monospace;
+  text-decoration:none;cursor:pointer;transition:background .15s;
+}
+.url-open:hover{background:var(--accent-glow)}
+
+/* ── IMAGE NODE ── */
+.img-drop-zone{
+  min-height:80px;border:2px dashed var(--border2);border-radius:var(--radius-sm);
+  display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;
+  color:var(--text-dim);font-size:11px;font-family:'IBM Plex Mono',monospace;cursor:pointer;
+  transition:all .15s;
+}
+.img-drop-zone:hover,.img-drop-zone.drag-over{border-color:var(--accent);color:var(--accent);background:var(--accent-dim)}
+.node-img{width:100%;border-radius:var(--radius-sm);display:block;max-height:200px;object-fit:cover}
+
+/* ── TIMER NODE ── */
+.timer-display{
+  text-align:center;padding:10px 0;
+  font-family:'IBM Plex Mono',monospace;font-size:32px;font-weight:300;
+  color:var(--text);letter-spacing:2px;line-height:1;
+}
+.timer-label{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text-dim);text-align:center;margin-top:2px;margin-bottom:10px}
+.timer-btns{display:flex;gap:6px;justify-content:center}
+.timer-btn{
+  padding:6px 14px;border-radius:var(--radius-sm);border:none;cursor:pointer;
+  font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:500;transition:all .15s;
+}
+.timer-btn.start{background:var(--green-dim);color:var(--green);border:1px solid rgba(74,222,128,.2)}
+.timer-btn.start:hover{background:rgba(74,222,128,.2)}
+.timer-btn.pause{background:var(--amber-dim);color:var(--amber);border:1px solid rgba(245,166,35,.2)}
+.timer-btn.pause:hover{background:rgba(245,166,35,.2)}
+.timer-btn.reset{background:var(--surface2);color:var(--text-dim);border:1px solid var(--border)}
+.timer-btn.reset:hover{background:var(--surface3)}
+.timer-presets{display:flex;gap:4px;justify-content:center;margin-top:8px}
+.timer-preset{
+  padding:3px 8px;border-radius:4px;border:1px solid var(--border);background:transparent;
+  color:var(--text-dim);font-family:'IBM Plex Mono',monospace;font-size:10px;cursor:pointer;transition:all .15s;
+}
+.timer-preset:hover{border-color:var(--accent);color:var(--accent)}
+.timer-ring{display:block;margin:0 auto 4px}
+
+/* ── AI NODE ── */
+.node.ai-node{border-color:rgba(167,139,250,.3)}
+.node.ai-node.selected{border-color:var(--ai);box-shadow:var(--shadow-sm),0 0 0 3px var(--ai-dim)}
+.node.ai-node .node-icon{background:var(--ai-dim);color:var(--ai)}
+.ai-ctx-bar{
+  display:flex;align-items:center;gap:5px;padding:5px 8px;margin-bottom:8px;
+  background:var(--ai-dim);border:1px solid rgba(167,139,250,.15);border-radius:6px;
+  font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ai);
+}
+.ai-msgs{max-height:280px;overflow-y:auto;display:flex;flex-direction:column;gap:7px;margin-bottom:8px;padding-right:2px}
+.ai-msgs::-webkit-scrollbar{width:3px}
+.ai-msgs::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+.msg{padding:8px 10px;border-radius:8px;font-size:12px;line-height:1.55;word-break:break-word;max-width:100%}
+.msg.user{background:var(--surface3);color:var(--text);border-radius:8px 8px 2px 8px;align-self:flex-end}
+.msg.assistant{
+  background:var(--ai-dim);border:1px solid rgba(167,139,250,.15);
+  border-radius:8px 8px 8px 2px;color:var(--text);white-space:pre-wrap;
+}
+.msg.thinking{
+  color:var(--ai);font-family:'IBM Plex Mono',monospace;font-size:10px;
+  animation:breathe 1.4s ease-in-out infinite;padding:6px 8px;
+}
+@keyframes breathe{0%,100%{opacity:.4}50%{opacity:1}}
+.ai-inp-row{display:flex;gap:6px;align-items:flex-end}
+.ai-textarea{
+  flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);
+  padding:7px 10px;color:var(--text);font-family:'Instrument Sans',sans-serif;font-size:12px;
+  outline:none;resize:none;min-height:34px;max-height:100px;line-height:1.45;
+  transition:border-color .15s;
+}
+.ai-textarea:focus{border-color:var(--ai)}
+.ai-textarea::placeholder{color:var(--text-muted)}
+.ai-send-btn{
+  width:32px;height:32px;background:var(--ai);border:none;border-radius:var(--radius-sm);
+  color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  font-size:14px;transition:all .15s;flex-shrink:0;
+}
+.ai-send-btn:hover{background:#9b7cf8;transform:scale(1.06)}
+.ai-send-btn:disabled{opacity:.35;cursor:not-allowed;transform:none}
+.ai-actions{display:flex;gap:4px;margin-bottom:6px;flex-wrap:wrap}
+.ai-action-btn{
+  padding:4px 8px;border-radius:5px;border:1px solid var(--border);background:transparent;
+  color:var(--text-dim);font-family:'IBM Plex Mono',monospace;font-size:10px;cursor:pointer;transition:all .15s;
+}
+.ai-action-btn:hover{border-color:var(--ai);color:var(--ai);background:var(--ai-dim)}
+
+/* ── EDGE ── */
+.edge-path{pointer-events:stroke;cursor:pointer;transition:stroke .15s,stroke-width .15s}
+.edge-path:hover{stroke-width:3px !important}
+#preview-path{fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:7 4;pointer-events:none;opacity:.7}
+
+/* ── MINIMAP ── */
+#minimap{
+  position:fixed;bottom:20px;right:20px;width:180px;height:120px;
+  background:rgba(17,17,22,.9);border:1px solid var(--border);border-radius:10px;
+  z-index:40;overflow:hidden;backdrop-filter:blur(8px);
+}
+#minimap-canvas{width:100%;height:100%}
+#minimap-viewport{
+  position:absolute;border:1.5px solid var(--accent);border-radius:3px;
+  pointer-events:none;transition:all .1s;opacity:.7;
+}
+
+/* ── CONTEXT MENU ── */
+#ctx-menu{
+  position:fixed;background:var(--surface);border:1px solid var(--border2);
+  border-radius:var(--radius-sm);z-index:200;min-width:180px;
+  box-shadow:var(--shadow);padding:4px;display:none;
+}
+.ctx-item{
+  padding:7px 12px;border-radius:5px;cursor:pointer;font-size:12px;
+  display:flex;align-items:center;gap:8px;transition:background .12s;
+  font-family:'IBM Plex Mono',monospace;color:var(--text-dim);
+}
+.ctx-item:hover{background:var(--surface2);color:var(--text)}
+.ctx-item.danger:hover{background:var(--red-dim);color:var(--red)}
+.ctx-sep{height:1px;background:var(--border);margin:3px 0}
+
+/* ── TOAST ── */
+#toast{
+  position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(10px);
+  background:var(--surface2);border:1px solid var(--border2);color:var(--text);
+  font-family:'IBM Plex Mono',monospace;font-size:11px;padding:8px 16px;border-radius:20px;
+  z-index:999;opacity:0;transition:all .22s;pointer-events:none;white-space:nowrap;
+}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ── MODAL ── */
+#modal-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:300;
+  display:none;align-items:center;justify-content:center;backdrop-filter:blur(4px);
+}
+#modal-overlay.open{display:flex}
+#modal{
+  background:var(--surface);border:1px solid var(--border2);border-radius:16px;
+  min-width:380px;max-width:520px;width:90%;max-height:80vh;overflow-y:auto;
+  box-shadow:var(--shadow);
+}
+#modal-overlay.open #modal{animation:popIn .2s cubic-bezier(.34,1.56,.64,1)}
+@keyframes popIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
+.modal-header{padding:18px 20px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.modal-title{font-family:'Instrument Serif',serif;font-size:20px}
+.modal-close{background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:18px;padding:2px 6px;border-radius:5px;transition:all .12s}
+.modal-close:hover{background:var(--surface2);color:var(--text)}
+.modal-body{padding:18px 20px}
+.template-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.template-card{
+  padding:14px;border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;
+  transition:all .15s;
+}
+.template-card:hover{border-color:var(--accent);background:var(--accent-dim)}
+.template-icon{font-size:22px;margin-bottom:6px}
+.template-name{font-size:13px;font-weight:600;color:var(--text);margin-bottom:3px}
+.template-desc{font-size:11px;color:var(--text-dim);font-family:'IBM Plex Mono',monospace}
+
+/* ── SEARCH RESULTS PANEL ── */
+#search-panel{
+  position:fixed;top:58px;right:12px;width:300px;background:var(--surface);
+  border:1px solid var(--border2);border-radius:var(--radius);z-index:100;
+  box-shadow:var(--shadow);display:none;max-height:400px;overflow-y:auto;
+}
+#search-panel.open{display:block}
+.search-result{
+  padding:10px 14px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .12s;
+}
+.search-result:hover{background:var(--surface2)}
+.search-result:last-child{border-bottom:none}
+.sr-board{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--text-dim);margin-bottom:2px}
+.sr-text{font-size:12px;color:var(--text)}
+.sr-highlight{background:var(--accent-dim);color:var(--accent);border-radius:2px;padding:0 2px}
+
+/* ── VOICE ── */
+.voice-btn{
+  width:28px;height:28px;border-radius:50%;border:none;background:var(--surface3);
+  color:var(--text-dim);cursor:pointer;display:flex;align-items:center;justify-content:center;
+  font-size:13px;transition:all .15s;flex-shrink:0;
+}
+.voice-btn:hover{background:var(--ai-dim);color:var(--ai)}
+.voice-btn.recording{background:var(--red-dim);color:var(--red);animation:pulse-ring 1s ease-in-out infinite}
+@keyframes pulse-ring{0%,100%{box-shadow:0 0 0 0 rgba(255,107,107,.4)}50%{box-shadow:0 0 0 6px rgba(255,107,107,0)}}
+
+/* scrollbar global */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+/* selection box */
+#sel-box{position:absolute;border:1.5px solid var(--accent);background:rgba(0,212,170,.05);border-radius:3px;pointer-events:none;z-index:5;display:none}
+
+/* node group */
+.node-group{
+  position:absolute;border:1.5px dashed var(--border2);border-radius:16px;
+  background:rgba(255,255,255,.015);z-index:0;
+}
+.group-label{
+  position:absolute;top:-12px;left:12px;font-family:'IBM Plex Mono',monospace;
+  font-size:10px;color:var(--text-dim);background:var(--surface);
+  padding:2px 8px;border-radius:10px;border:1px solid var(--border);
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- SIDEBAR -->
+  <div id="sidebar">
+    <div id="sb-logo">node<em>board</em> <span>PRO</span></div>
+    <div id="sb-search-wrap">
+      <div class="sb-search-rel">
+        <span id="sb-search-icon">⌕</span>
+        <input id="sb-search" placeholder="Search boards…" oninput="filterBoards(this.value)"/>
+      </div>
+    </div>
+    <div id="sb-section">
+      <span>Boards</span>
+      <span id="board-count" style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--text-muted)"></span>
+    </div>
+    <div id="boards-list"></div>
+    <div id="sb-footer">
+      <button class="sb-btn sb-btn-accent" onclick="createBoard()">＋ New Board</button>
+      <button class="sb-btn sb-btn-ghost" onclick="openTemplates()">⊞ From Template</button>
+      <button class="sb-btn sb-btn-ghost" onclick="exportBoard()">↓ Export PNG</button>
+      <button class="sb-btn sb-btn-ghost" onclick="exportMarkdown()">↓ Export Markdown</button>
+    </div>
+  </div>
+
+  <!-- CANVAS -->
+  <div id="canvas-wrap">
+    <svg id="svg-layer">
+      <defs>
+        <marker id="arr" markerWidth="7" markerHeight="5" refX="6" refY="2.5" orient="auto">
+          <polygon points="0 0,7 2.5,0 5" fill="var(--accent)" opacity=".7"/>
+        </marker>
+        <marker id="arr-sel" markerWidth="7" markerHeight="5" refX="6" refY="2.5" orient="auto">
+          <polygon points="0 0,7 2.5,0 5" fill="var(--amber)" opacity=".9"/>
+        </marker>
+      </defs>
+      <g id="edges-g"></g>
+      <path id="preview-path" d="" style="display:none"/>
+    </svg>
+    <div id="nodes-layer">
+      <div id="sel-box"></div>
+    </div>
+    <!-- minimap -->
+    <div id="minimap"><canvas id="minimap-canvas" width="180" height="120"></canvas><div id="minimap-viewport"></div></div>
+  </div>
+</div>
+
+<!-- TOPBAR -->
+<div id="topbar">
+  <button id="sidebar-toggle" onclick="toggleSidebar()" title="Toggle sidebar">☰</button>
+  <input id="board-title-inp" placeholder="Untitled Board" maxlength="50" oninput="saveBoardMeta()"/>
+  <div class="top-sep"></div>
+
+  <div class="tool-group">
+    <button class="tb active" id="tb-select" onclick="setTool('select')" title="Select (V)">↖ Select</button>
+    <button class="tb" id="tb-node" onclick="setTool('node')" title="Text Node (N)">▭ Note</button>
+    <button class="tb" id="tb-check" onclick="setTool('check')" title="Checklist (L)">☑ List</button>
+    <button class="tb" id="tb-code" onclick="setTool('code')" title="Code Block (K)">⌥ Code</button>
+    <button class="tb" id="tb-url" onclick="setTool('url')" title="URL Bookmark (U)">⎋ URL</button>
+    <button class="tb" id="tb-image" onclick="setTool('image')" title="Image (I)">⬡ Image</button>
+    <button class="tb" id="tb-timer" onclick="setTool('timer')" title="Timer (T)">◷ Timer</button>
+    <button class="tb" id="tb-ai" onclick="setTool('ai')" title="AI Chat (A)">✦ Claude</button>
+  </div>
+  <div class="top-sep"></div>
+  <div class="tool-group">
+    <button class="tb" id="tb-connect" onclick="setTool('connect')" title="Connect (C)">⌇ Connect</button>
+    <button class="tb" onclick="groupSelected()" title="Group selected">⬡ Group</button>
+    <button class="tb" onclick="autoConnect()" title="AI auto-connect selected nodes">✦ Auto-link</button>
+    <button class="tb" onclick="deleteSelected()" title="Delete (Del)">✕ Delete</button>
+  </div>
+  <div class="tb-spacer"></div>
+  <div class="tool-group">
+    <button class="tb" onclick="undoAction()" title="Undo (Ctrl+Z)">↩</button>
+    <button class="tb" onclick="redoAction()" title="Redo (Ctrl+Y)">↪</button>
+  </div>
+  <div class="top-sep"></div>
+  <button class="tb" onclick="fitView()" title="Fit view (F)">⊞ Fit</button>
+  <div id="zoom-disp">100%</div>
+  <div class="top-sep"></div>
+  <div class="search-wrap">
+    <input id="search-global" placeholder="Search nodes…" oninput="globalSearch(this.value)" onblur="setTimeout(()=>closeSearch(),200)"/>
+  </div>
+</div>
+
+<!-- SEARCH PANEL -->
+<div id="search-panel"></div>
+
+<!-- CONTEXT MENU -->
+<div id="ctx-menu">
+  <div class="ctx-item" onclick="ctxPin()">📌 Pin / Unpin</div>
+  <div class="ctx-item" onclick="ctxDuplicate()">⧉ Duplicate</div>
+  <div class="ctx-item" onclick="ctxSummarize()">✦ AI Summarize</div>
+  <div class="ctx-item" onclick="ctxExpand()">✦ AI Expand</div>
+  <div class="ctx-sep"></div>
+  <div class="ctx-item" onclick="ctxExportNode()">↓ Copy as Text</div>
+  <div class="ctx-sep"></div>
+  <div class="ctx-item danger" onclick="ctxDelete()">✕ Delete Node</div>
+</div>
+
+<!-- MODAL -->
+<div id="modal-overlay" onclick="if(event.target===this)closeModal()">
+  <div id="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-title">Templates</span>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════
+//  CORE STATE
+// ══════════════════════════════════════════════════════════
+const STORE = 'nodeboard_pro_v1';
+let boards = [], currentId = null;
+let nodes = [], edges = [], groups = [];
+let panX = 0, panY = 0, scale = 1;
+
+let tool = 'select';
+let selectedIds = new Set();
+let selectedEdgeId = null;
+let ctxNodeId = null;
+
+// drag
+let draggingNodeId = null, dragOffX = 0, dragOffY = 0;
+// connect
+let connectFrom = null;
+// pan
+let isPanning = false, panSX = 0, panSY = 0, panOX = 0, panOY = 0;
+let spaceDown = false;
+// selection box
+let isSelecting = false, selSX = 0, selSY = 0;
+// undo
+let undoStack = [], redoStack = [];
+// timers runtime
+let timerIntervals = {};
+// voice
+let mediaRecorder = null, audioChunks = [], recordingNodeId = null;
+
+let nc = 0; // node counter
+
+// ══════════════════════════════════════════════════════════
+//  STORAGE
+// ══════════════════════════════════════════════════════════
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem(STORE) || '{}');
+    boards = d.boards || [];
+  } catch { boards = []; }
+  if (!boards.length) createBoard('My First Board', false);
+  else { renderBoardsList(); selectBoard(boards[0].id); }
+}
+
+function saveAll() {
+  if (currentId) {
+    const b = boards.find(b => b.id === currentId);
+    if (b) { b.nodes = nodes; b.edges = edges; b.groups = groups; b.panX = panX; b.panY = panY; b.scale = scale; }
+  }
+  try { localStorage.setItem(STORE, JSON.stringify({ boards })); } catch { toast('Storage full!'); }
+}
+
+let saveTimer;
+function dSave() { clearTimeout(saveTimer); saveTimer = setTimeout(saveAll, 500); }
+
+// ══════════════════════════════════════════════════════════
+//  BOARDS
+// ══════════════════════════════════════════════════════════
+const COLORS = ['#00d4aa','#a78bfa','#f5a623','#60a5fa','#4ade80','#ff6b6b','#f472b6'];
+
+function createBoard(name, select = true) {
+  const id = 'b' + Date.now();
+  boards.unshift({ id, name: name || 'Board ' + (boards.length + 1), nodes: [], edges: [], groups: [], panX: 0, panY: 0, scale: 1, color: COLORS[boards.length % COLORS.length], tag: '' });
+  saveAll(); renderBoardsList();
+  if (select) selectBoard(id);
+}
+
+function selectBoard(id) {
+  if (currentId === id) return;
+  if (currentId) saveAll();
+  currentId = id;
+  const b = boards.find(b => b.id === id);
+  if (!b) return;
+  nodes = b.nodes || []; edges = b.edges || []; groups = b.groups || [];
+  panX = b.panX || 0; panY = b.panY || 0; scale = b.scale || 1;
+  nc = nodes.reduce((m, n) => Math.max(m, +n.id.replace('n', '') || 0), 0);
+  document.getElementById('board-title-inp').value = b.name;
+  undoStack = []; redoStack = [];
+  renderBoardsList(); renderAll(); updateTransform(); updateZoom();
+  document.getElementById('board-count').textContent = boards.length + ' boards';
+}
+
+function deleteBoard(id, e) {
+  e.stopPropagation();
+  if (boards.length === 1) { toast('Cannot delete last board'); return; }
+  boards = boards.filter(b => b.id !== id);
+  if (currentId === id) { currentId = null; selectBoard(boards[0].id); }
+  saveAll(); renderBoardsList();
+}
+
+function saveBoardMeta() {
+  const b = boards.find(b => b.id === currentId);
+  if (b) { b.name = document.getElementById('board-title-inp').value || 'Untitled'; dSave(); renderBoardsList(); }
+}
+
+function filterBoards(q) {
+  renderBoardsList(q);
+}
+
+function renderBoardsList(filter = '') {
+  const list = document.getElementById('boards-list');
+  list.innerHTML = '';
+  const filtered = filter ? boards.filter(b => b.name.toLowerCase().includes(filter.toLowerCase())) : boards;
+  filtered.forEach(b => {
+    const el = document.createElement('div');
+    el.className = 'board-item' + (b.id === currentId ? ' active' : '');
+    el.innerHTML = `<div class="board-dot" style="background:${b.color||'var(--accent)'}"></div><span class="board-name">${esc(b.name)}</span>${b.tag ? `<span class="board-tag" style="background:${b.color+'22'||'var(--accent-dim)'};color:${b.color||'var(--accent)'}">${esc(b.tag)}</span>` : ''}<button class="board-del" onclick="deleteBoard('${b.id}',event)">✕</button>`;
+    el.addEventListener('click', () => { selectBoard(b.id); });
+    list.appendChild(el);
+  });
+  document.getElementById('board-count').textContent = boards.length + ' boards';
+}
+
+// ══════════════════════════════════════════════════════════
+//  TOOLS
+// ══════════════════════════════════════════════════════════
+function setTool(t) {
+  tool = t;
+  document.querySelectorAll('.tb').forEach(b => b.classList.remove('active', 'ai-active', 'amber-active'));
+  const btn = document.getElementById('tb-' + t);
+  if (btn) {
+    if (t === 'ai') btn.classList.add('ai-active');
+    else if (t === 'connect') btn.classList.add('amber-active');
+    else btn.classList.add('active');
+  }
+  connectFrom = null; hidePreview();
+  const cw = document.getElementById('canvas-wrap');
+  cw.style.cursor = t === 'connect' ? 'crosshair' : (t !== 'select' ? 'copy' : 'default');
+}
+
+// ══════════════════════════════════════════════════════════
+//  UNDO / REDO
+// ══════════════════════════════════════════════════════════
+function pushUndo() {
+  undoStack.push(JSON.stringify({ nodes, edges, groups }));
+  if (undoStack.length > 60) undoStack.shift();
+  redoStack = [];
+}
+
+function undoAction() {
+  if (!undoStack.length) { toast('Nothing to undo'); return; }
+  redoStack.push(JSON.stringify({ nodes, edges, groups }));
+  const prev = JSON.parse(undoStack.pop());
+  nodes = prev.nodes; edges = prev.edges; groups = prev.groups || [];
+  const b = boards.find(b => b.id === currentId);
+  if (b) { b.nodes = nodes; b.edges = edges; b.groups = groups; }
+  renderAll(); dSave();
+}
+
+function redoAction() {
+  if (!redoStack.length) { toast('Nothing to redo'); return; }
+  undoStack.push(JSON.stringify({ nodes, edges, groups }));
+  const next = JSON.parse(redoStack.pop());
+  nodes = next.nodes; edges = next.edges; groups = next.groups || [];
+  const b = boards.find(b => b.id === currentId);
+  if (b) { b.nodes = nodes; b.edges = edges; b.groups = groups; }
+  renderAll(); dSave();
+}
+
+// ══════════════════════════════════════════════════════════
+//  NODE CREATION
+// ══════════════════════════════════════════════════════════
+function mkNode(type, cx, cy) {
+  pushUndo();
+  nc++;
+  const defaults = {
+    text: { w: 240, title: 'Note', content: '' },
+    ai:   { w: 310, title: 'Claude', messages: [] },
+    check:{ w: 240, title: 'Checklist', items: [] },
+    code: { w: 280, title: 'Code', lang: 'javascript', code: '' },
+    url:  { w: 260, title: 'Bookmark', url: '', meta: null },
+    image:{ w: 260, title: 'Image', src: null },
+    timer:{ w: 220, title: 'Timer', seconds: 25 * 60, running: false, elapsed: 0 },
+  };
+  const d = defaults[type] || defaults.text;
+  const n = { id: 'n' + nc, type, x: cx - d.w / 2, y: cy - 60, pinned: false, ...d };
+  nodes.push(n);
+  renderNode(n);
+  dSave();
+  return n.id;
+}
+
+// ══════════════════════════════════════════════════════════
+//  RENDER ALL
+// ══════════════════════════════════════════════════════════
+function renderAll() {
+  document.getElementById('nodes-layer').innerHTML = '<div id="sel-box"></div>';
+  document.getElementById('edges-g').innerHTML = '';
+  groups.forEach(g => renderGroup(g));
+  nodes.forEach(n => renderNode(n));
+  edges.forEach(e => renderEdge(e));
+  updateMinimap();
+}
+
+// ══════════════════════════════════════════════════════════
+//  RENDER NODE
+// ══════════════════════════════════════════════════════════
+function renderNode(n) {
+  const el = document.createElement('div');
+  el.className = 'node' + (n.type === 'ai' ? ' ai-node' : '') + (selectedIds.has(n.id) ? ' selected' : '') + (n.pinned ? ' pinned' : '');
+  el.id = 'nd_' + n.id;
+  el.style.cssText = `left:${n.x}px;top:${n.y}px;width:${n.w}px`;
+
+  const icons = { text: '▭', ai: '✦', check: '☑', code: '⌥', url: '⎋', image: '⬡', timer: '◷' };
+  const colors = { text: 'rgba(0,212,170,.15)', ai: 'var(--ai-dim)', check: 'var(--blue-dim)', code: 'rgba(74,222,128,.1)', url: 'var(--amber-dim)', image: 'var(--red-dim)', timer: 'rgba(245,166,35,.1)' };
+  const fgcols = { text: 'var(--accent)', ai: 'var(--ai)', check: 'var(--blue)', code: 'var(--green)', url: 'var(--amber)', image: 'var(--red)', timer: 'var(--amber)' };
+
+  const header = `
+    <div class="node-header">
+      <div class="node-icon" style="background:${colors[n.type]||colors.text};color:${fgcols[n.type]||fgcols.text}">${icons[n.type]||'▭'}</div>
+      <input class="node-title-inp" value="${esc(n.title)}" placeholder="Label…" onmousedown="e=>e.stopPropagation()"/>
+      <div class="node-actions">
+        <button class="node-btn" onclick="togglePin('${n.id}')" title="Pin">📌</button>
+        <button class="node-btn" onclick="duplicateNode('${n.id}')" title="Duplicate">⧉</button>
+        <button class="node-btn danger" onclick="deleteNode('${n.id}')" title="Delete">✕</button>
+      </div>
+    </div>`;
+
+  let body = '';
+  if (n.type === 'text') {
+    body = `<div class="node-body"><textarea class="node-text-area" placeholder="Write your thoughts…">${esc(n.content)}</textarea></div>`;
+  } else if (n.type === 'ai') {
+    const ctx = getDeepContext(n.id);
+    const ctxBar = ctx.length ? `<div class="ai-ctx-bar"><span>✦</span> Reading ${ctx.length} connected node${ctx.length>1?'s':''}</div>` : '';
+    body = `<div class="node-body">
+      ${ctxBar}
+      <div class="ai-actions">
+        <button class="ai-action-btn" onclick="aiSummarize('${n.id}')">⚡ Summarize context</button>
+        <button class="ai-action-btn" onclick="aiExpand('${n.id}')">⬡ Expand ideas</button>
+        <button class="ai-action-btn" onclick="clearAiMsgs('${n.id}')">↺ Clear</button>
+      </div>
+      <div class="ai-msgs" id="msgs_${n.id}"></div>
+      <div class="ai-inp-row">
+        <textarea class="ai-textarea" id="ainp_${n.id}" placeholder="Ask Claude anything…" rows="1"></textarea>
+        <button class="voice-btn" id="vbtn_${n.id}" onclick="toggleVoice('${n.id}')" title="Voice input">🎤</button>
+        <button class="ai-send-btn" id="asend_${n.id}" onclick="sendAI('${n.id}')">↑</button>
+      </div>
+    </div>`;
+  } else if (n.type === 'check') {
+    body = `<div class="node-body"><div class="checklist-items" id="cl_${n.id}"></div><button class="check-add-btn" onclick="addCheckItem('${n.id}')">＋ Add item</button></div>`;
+  } else if (n.type === 'code') {
+    body = `<div class="node-body">
+      <select class="code-lang-sel" onchange="updateNodeProp('${n.id}','lang',this.value)">
+        ${['javascript','python','html','css','sql','bash','json','typescript','rust','go'].map(l=>`<option value="${l}"${n.lang===l?' selected':''}>${l}</option>`).join('')}
+      </select>
+      <textarea class="code-area" placeholder="// Paste or type code…">${esc(n.code)}</textarea>
+      <button class="code-copy-btn" onclick="copyCode('${n.id}')">⎘ Copy code</button>
+    </div>`;
+  } else if (n.type === 'url') {
+    const preview = n.meta ? `<div class="url-preview"><img class="url-favicon" src="${n.meta.favicon||''}" onerror="this.style.display='none'"/><div class="url-info"><h4>${esc(n.meta.title||n.url)}</h4><p>${esc(n.url)}</p><a class="url-open" href="${esc(n.url)}" target="_blank">↗ Open link</a></div></div>` : '';
+    body = `<div class="node-body"><input class="url-input" value="${esc(n.url)}" placeholder="https://…" onchange="fetchUrl('${n.id}',this.value)"/>${preview}</div>`;
+  } else if (n.type === 'image') {
+    const imgContent = n.src
+      ? `<img class="node-img" src="${n.src}" alt=""/>`
+      : `<div class="img-drop-zone" id="dz_${n.id}"><span style="font-size:20px">🖼</span><span>Drop image or click to upload</span></div>`;
+    body = `<div class="node-body">${imgContent}</div>`;
+  } else if (n.type === 'timer') {
+    body = `<div class="node-body">
+      <div class="timer-ring"><svg width="80" height="80" viewBox="0 0 80 80"><circle cx="40" cy="40" r="34" fill="none" stroke="var(--border2)" stroke-width="4"/><circle id="tcircle_${n.id}" cx="40" cy="40" r="34" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round" stroke-dasharray="213.6" stroke-dashoffset="${213.6}" transform="rotate(-90 40 40)"/></svg></div>
+      <div class="timer-display" id="tdisp_${n.id}">${fmtTime(n.seconds - (n.elapsed || 0))}</div>
+      <div class="timer-label" id="tlbl_${n.id}">${n.running ? 'Running…' : 'Ready'}</div>
+      <div class="timer-btns">
+        <button class="timer-btn start" id="tbstart_${n.id}" onclick="timerStart('${n.id}')">▶ Start</button>
+        <button class="timer-btn pause" onclick="timerPause('${n.id}')">⏸ Pause</button>
+        <button class="timer-btn reset" onclick="timerReset('${n.id}')">↺</button>
+      </div>
+      <div class="timer-presets">
+        ${[5,15,25,45,60].map(m=>`<button class="timer-preset" onclick="timerSet('${n.id}',${m*60})">${m}m</button>`).join('')}
+      </div>
+    </div>`;
+  }
+
+  el.innerHTML = header + body;
+
+  // Bind header title input
+  const ti = el.querySelector('.node-title-inp');
+  if (ti) {
+    ti.addEventListener('mousedown', e => e.stopPropagation());
+    ti.addEventListener('change', () => { n.title = ti.value; dSave(); });
+  }
+
+  // Type-specific bindings
+  if (n.type === 'text') {
+    const ta = el.querySelector('.node-text-area');
+    ta.value = n.content;
+    ta.addEventListener('mousedown', e => e.stopPropagation());
+    ta.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
+    ta.addEventListener('input', () => { n.content = ta.value; dSave(); updateMinimap(); });
+  } else if (n.type === 'ai') {
+    renderMsgs(n);
+    const inp = el.querySelector('.ai-textarea');
+    if (inp) {
+      inp.addEventListener('mousedown', e => e.stopPropagation());
+      inp.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendAI(n.id); } });
+      inp.addEventListener('input', () => { inp.style.height = 'auto'; inp.style.height = Math.min(inp.scrollHeight, 100) + 'px'; });
+    }
+    const msgs = el.querySelector('.ai-msgs');
+    if (msgs) { msgs.addEventListener('mousedown', e => e.stopPropagation()); msgs.addEventListener('wheel', e => e.stopPropagation(), { passive: true }); }
+  } else if (n.type === 'check') {
+    renderChecklist(n);
+  } else if (n.type === 'code') {
+    const ca = el.querySelector('.code-area');
+    ca.value = n.code;
+    ca.addEventListener('mousedown', e => e.stopPropagation());
+    ca.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
+    ca.addEventListener('input', () => { n.code = ca.value; dSave(); });
+    const ls = el.querySelector('.code-lang-sel');
+    if (ls) ls.addEventListener('mousedown', e => e.stopPropagation());
+  } else if (n.type === 'url') {
+    const ui = el.querySelector('.url-input');
+    if (ui) { ui.addEventListener('mousedown', e => e.stopPropagation()); }
+  } else if (n.type === 'image') {
+    const dz = el.querySelector('.img-drop-zone');
+    if (dz) {
+      dz.addEventListener('click', () => { const fi = document.createElement('input'); fi.type = 'file'; fi.accept = 'image/*'; fi.onchange = e => loadImg(n, e.target.files[0], el); fi.click(); });
+      dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+      dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+      dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag-over'); if (e.dataTransfer.files[0]) loadImg(n, e.dataTransfer.files[0], el); });
+    }
+  } else if (n.type === 'timer') {
+    if (n.running) timerStart(n.id, true);
+    updateTimerUI(n.id);
+  }
+
+  // Ports
+  ['left', 'right'].forEach(side => {
+    const p = document.createElement('div');
+    p.className = 'port ' + side;
+    p.dataset.nid = n.id;
+    p.dataset.side = side;
+    p.addEventListener('mousedown', e => { e.stopPropagation(); startConnect(e, n.id, side); });
+    el.appendChild(p);
+  });
+
+  // Header drag + click
+  const hdr = el.querySelector('.node-header');
+  hdr.addEventListener('mousedown', e => { if (e.button !== 0) return; startDragNode(e, n); });
+  el.addEventListener('mousedown', e => {
+    if (e.button === 0 && tool === 'select') {
+      e.stopPropagation();
+      if (!e.shiftKey) { selectedIds.clear(); }
+      selectedIds.add(n.id);
+      selectedEdgeId = null;
+      refreshSelected();
+    }
+  });
+  el.addEventListener('contextmenu', e => { e.preventDefault(); ctxNodeId = n.id; showCtxMenu(e.clientX, e.clientY); });
+
+  document.getElementById('nodes-layer').appendChild(el);
+}
+
+function refreshSelected() {
+  document.querySelectorAll('.node').forEach(el => {
+    const nid = el.id.replace('nd_', '');
+    el.classList.toggle('selected', selectedIds.has(nid));
+  });
+  document.querySelectorAll('.edge-path').forEach(p => {
+    p.setAttribute('stroke', p.id === 'ep_' + selectedEdgeId ? 'var(--amber)' : 'var(--accent)');
+    p.setAttribute('marker-end', p.id === 'ep_' + selectedEdgeId ? 'url(#arr-sel)' : 'url(#arr)');
+  });
+}
+
+// ══════════════════════════════════════════════════════════
+//  CHECKLIST
+// ══════════════════════════════════════════════════════════
+function renderChecklist(n) {
+  const cont = document.getElementById('cl_' + n.id);
+  if (!cont) return;
+  cont.innerHTML = '';
+  (n.items || []).forEach((item, i) => {
+    const row = document.createElement('div');
+    row.className = 'check-item';
+    row.innerHTML = `<input type="checkbox" ${item.done ? 'checked' : ''}/><input class="check-item-label${item.done?' done':''}" value="${esc(item.text)}" placeholder="Item…"/><button class="check-item-del">✕</button>`;
+    row.querySelector('input[type=checkbox]').addEventListener('change', e => { item.done = e.target.checked; row.querySelector('.check-item-label').classList.toggle('done', item.done); dSave(); });
+    const li = row.querySelector('.check-item-label');
+    li.addEventListener('mousedown', e => e.stopPropagation());
+    li.addEventListener('input', e => { item.text = e.target.value; dSave(); });
+    row.querySelector('.check-item-del').addEventListener('click', () => { n.items.splice(i, 1); renderChecklist(n); dSave(); });
+    cont.appendChild(row);
+  });
+}
+
+function addCheckItem(nid) {
+  const n = nodes.find(x => x.id === nid);
+  if (!n) return;
+  n.items = n.items || [];
+  n.items.push({ text: '', done: false });
+  renderChecklist(n); dSave();
+  const inputs = document.querySelectorAll(`#nd_${nid} .check-item-label`);
+  if (inputs.length) inputs[inputs.length - 1].focus();
+}
+
+// ══════════════════════════════════════════════════════════
+//  TIMER
+// ══════════════════════════════════════════════════════════
+function fmtTime(s) {
+  s = Math.max(0, s);
+  const m = Math.floor(s / 60);
+  const ss = s % 60;
+  return `${String(m).padStart(2,'0')}:${String(ss).padStart(2,'0')}`;
+}
+
+function updateTimerUI(nid) {
+  const n = nodes.find(x => x.id === nid);
+  if (!n) return;
+  const rem = n.seconds - (n.elapsed || 0);
+  const disp = document.getElementById('tdisp_' + nid);
+  const lbl = document.getElementById('tlbl_' + nid);
+  const ring = document.getElementById('tcircle_' + nid);
+  if (disp) disp.textContent = fmtTime(rem);
+  if (lbl) lbl.textContent = n.running ? 'Running…' : (n.elapsed ? 'Paused' : 'Ready');
+  if (ring) {
+    const pct = 1 - (n.elapsed || 0) / n.seconds;
+    ring.setAttribute('stroke-dashoffset', 213.6 * pct);
+    ring.setAttribute('stroke', rem === 0 ? 'var(--red)' : 'var(--accent)');
+  }
+}
+
+function timerStart(nid, resume = false) {
+  const n = nodes.find(x => x.id === nid);
+  if (!n || n.running) return;
+  n.running = true;
+  if (!resume) n.elapsed = n.elapsed || 0;
+  timerIntervals[nid] = setInterval(() => {
+    n.elapsed = (n.elapsed || 0) + 1;
+    if (n.elapsed >= n.seconds) {
+      n.elapsed = n.seconds; n.running = false;
+      clearInterval(timerIntervals[nid]);
+      toast('⏰ Timer done! ' + (n.title || ''));
+    }
+    updateTimerUI(nid); dSave();
+  }, 1000);
+  updateTimerUI(nid);
+}
+
+function timerPause(nid) {
+  const n = nodes.find(x => x.id === nid);
+  if (!n) return;
+  n.running = false;
+  clearInterval(timerIntervals[nid]);
+  updateTimerUI(nid); dSave();
+}
+
+function timerReset(nid) {
+  const n = nodes.find(x => x.id === nid);
+  if (!n) return;
+  n.running = false; n.elapsed = 0;
+  clearInterval(timerIntervals[nid]);
+  updateTimerUI(nid); dSave();
+}
+
+function timerSet(nid, secs) {
+  const n = nodes.find(x => x.id === nid);
+  if (!n) return;
+  n.running = false; n.elapsed = 0; n.seconds = secs;
+  clearInterval(timerIntervals[nid]);
+  updateTimerUI(nid); dSave();
+}
+
+// ══════════════════════════════════════════════════════════
+//  IMAGE
+// ══════════════════════════════════════════════════════════
+function loadImg(n, file, nodeEl) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    n.src = e.target.result;
+    const body = nodeEl.querySelector('.node-body');
+    body.innerHTML = `<img class="node-img" src="${n.src}" alt=""/>`;
+    dSave();
+  };
+  reader.readAsDataURL(file);
+}
+
+// ══════════════════════════════════════════════════════════
+//  URL
+// ══════════════════════════════════════════════════════════
+async function fetchUrl(nid, url) {
+  const n = nodes.find(x => x.id === nid);
+  if (!n) return;
+  n.url = url;
+  if (!url.startsWith('http')) { dSave(); return; }
+  try {
+    const domain = new URL(url).hostname;
+    n.meta = { title: domain, favicon: `https://www.google.com/s2/favicons?domain=${domain}&sz=32` };
+    updateNodeEl(n); dSave();
+  } catch { dSave(); }
+}
+
+// ══════════════════════════════════════════════════════════
+//  CODE
+// ══════════════════════════════════════════════════════════
+function copyCode(nid) {
+  const n = nodes.find(x => x.id === nid);
+  if (!n) return;
+  navigator.clipboard.writeText(n.code).then(() => toast('Code copied!'));
+}
+
+function updateNodeProp(nid, key, val) {
+  const n = nodes.find(x => x.id === nid);
+  if (n) { n[key] = val; dSave(); }
+}
+
+// ══════════════════════════════════════════════════════════
+//  AI — DEEP CONTEXT
+// ══════════════════════════════════════════════════════════
+function getDeepContext(aiNodeId) {
+  // BFS up to 2 hops from ai node
+  const visited = new Set([aiNodeId]);
+  const queue = [aiNodeId];
+  const result = [];
+  let hops = 0;
+  while (queue.length && hops < 2) {
+    const next = [];
+    for (const id of queue) {
+      edges.forEach(e => {
+        const otherId = e.fromId === id ? e.toId : (e.toId === id ? e.fromId : null);
+        if (otherId && !visited.has(otherId)) {
+          visited.add(otherId);
+          const on = nodes.find(x => x.id === otherId);
+          if (on && on.type !== 'ai') result.push(on);
+          else if (on) next.push(otherId);
+          next.push(otherId);
+        }
+      });
+    }
+    queue.length = 0; queue.push(...next); hops++;
+  }
+  return result;
+}
+
+function buildContextString(ctxNodes) {
+  return ctxNodes.map(n => {
+    if (n.type === 'text') return `[Note: "${n.title}"]\n${n.content}`;
+    if (n.type === 'check') return `[Checklist: "${n.title}"]\n${(n.items||[]).map(i=>`${i.done?'✓':'○'} ${i.text}`).join('\n')}`;
+    if (n.type === 'code') return `[Code (${n.lang}): "${n.title}"]\n\`\`\`${n.lang}\n${n.code}\n\`\`\``;
+    if (n.type === 'url') return `[Bookmark: "${n.title}"]\nURL: ${n.url}${n.meta?'\nTitle: '+n.meta.title:''}`;
+    return `[${n.title}]`;
+  }).join('\n\n');
+}
+
+// ══════════════════════════════════════════════════════════
+//  AI CHAT — STREAMING
+// ══════════════════════════════════════════════════════════
+async function sendAI(nid) {
+  const n = nodes.find(x => x.id === nid);
+  if (!n) return;
+  const inp = document.getElementById('ainp_' + nid);
+  const sendBtn = document.getElementById('asend_' + nid);
+  const text = inp?.value?.trim();
+  if (!text) return;
+
+  n.messages = n.messages || [];
+  n.messages.push({ role: 'user', content: text });
+  inp.value = ''; inp.style.height = 'auto';
+  sendBtn.disabled = true;
+
+  renderMsgs(n);
+
+  // thinking indicator
+  const msgsEl = document.getElementById('msgs_' + nid);
+  const thinkEl = document.createElement('div');
+  thinkEl.className = 'msg thinking'; thinkEl.id = 'think_' + nid;
+  thinkEl.textContent = '✦ Claude is thinking…';
+  msgsEl.appendChild(thinkEl);
+  msgsEl.scrollTop = msgsEl.scrollHeight;
+
+  const ctxNodes = getDeepContext(nid);
+  const contextStr = buildContextString(ctxNodes);
+
+  const sysPrompt = contextStr
+    ? `You are Claude, a powerful AI assistant embedded in a visual node-graph workspace called NodeBoard. You have access to the following context from connected nodes:\n\n${contextStr}\n\nUse this context actively when answering. Be concise, insightful, and precise. Format code in markdown code blocks when relevant.`
+    : `You are Claude, a powerful AI assistant embedded in a visual node-graph workspace called NodeBoard. Be concise, insightful, and precise. Format code in markdown code blocks when relevant.`;
+
+  try {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1024,
+        system: sysPrompt,
+        messages: n.messages.map(m => ({ role: m.role, content: m.content })),
+      })
+    });
+
+    thinkEl.remove();
+    const data = await response.json();
+
+    if (data.content?.[0]?.text) {
+      const reply = data.content[0].text;
+      n.messages.push({ role: 'assistant', content: reply });
+    } else if (data.error) {
+      n.messages.push({ role: 'assistant', content: '⚠ ' + (data.error.message || JSON.stringify(data.error)) });
+    } else {
+      n.messages.push({ role: 'assistant', content: '⚠ Unexpected response from API.' });
+    }
+  } catch (err) {
+    const te = document.getElementById('think_' + nid);
+    if (te) te.remove();
+    n.messages.push({ role: 'assistant', content: '⚠ Network error. Check your connection.' });
+  }
+
+  renderMsgs(n);
+  sendBtn.disabled = false;
+  dSave();
+}
+
+function renderMsgs(n) {
+  const cont = document.getElementById('msgs_' + n.id);
+  if (!cont) return;
+  cont.innerHTML = '';
+  (n.messages || []).forEach(m => {
+    const el = document.createElement('div');
+    el.className = 'msg ' + m.role;
+    el.textContent = m.content;
+    cont.appendChild(el);
+  });
+  cont.scrollTop = cont.scrollHeight;
+}
+
+function clearAiMsgs(nid) {
+  const n = nodes.find(x => x.id === nid);
+  if (n) { n.messages = []; renderMsgs(n); dSave(); }
+}
+
+// AI Summarize context
+async function aiSummarize(nid) {
+  const n = nodes.find(x => x.id === nid);
+  if (!n) return;
+  const ctx = getDeepContext(nid);
+  if (!ctx.length) { toast('Connect some nodes first'); return; }
+  n.messages = n.messages || [];
+  const ctxStr = buildContextString(ctx);
+  n.messages.push({ role: 'user', content: 'Please summarize all the connected context for me in a clear, structured way.' });
+  renderMsgs(n);
+  const inp = document.getElementById('ainp_' + nid);
+  if (inp) inp.value = '';
+
+  const msgsEl = document.getElementById('msgs_' + nid);
+  const thinkEl = document.createElement('div');
+  thinkEl.className = 'msg thinking';
+  thinkEl.textContent = '✦ Summarizing…';
+  msgsEl.appendChild(thinkEl);
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 800,
+        system: `You are Claude in NodeBoard. Summarize the following connected node content clearly and concisely:\n\n${ctxStr}`,
+        messages: [{ role: 'user', content: 'Summarize all the connected context for me.' }]
+      })
+    });
+    thinkEl.remove();
+    const data = await res.json();
+    if (data.content?.[0]?.text) n.messages.push({ role: 'assistant', content: data.content[0].text });
+  } catch { thinkEl.remove(); n.messages.push({ role: 'assistant', content: '⚠ Error.' }); }
+  renderMsgs(n); dSave();
+}
+
+// AI Expand idea — creates child nodes
+async function aiExpand(nid) {
+  const n = nodes.find(x => x.id === nid);
+  if (!n) return;
+  const ctx = getDeepContext(nid);
+  const ctxStr = ctx.length ? buildContextString(ctx) : 'Create 5 interesting ideas on any topic.';
+  toast('✦ Claude is expanding ideas…');
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 600,
+        system: 'You are an AI in a node-graph app. Respond ONLY with JSON: {"ideas":["idea1","idea2","idea3","idea4","idea5"]}. No preamble.',
+        messages: [{ role: 'user', content: `Generate 5 expanded ideas or sub-topics based on this context:\n\n${ctxStr}` }]
+      })
+    });
+    const data = await res.json();
+    const raw = data.content?.[0]?.text || '';
+    const parsed = JSON.parse(raw.replace(/```json|```/g, '').trim());
+    pushUndo();
+    parsed.ideas.forEach((idea, i) => {
+      const angle = (i / parsed.ideas.length) * Math.PI * 2;
+      const r = 280;
+      const newId = mkNode('text', n.x + n.w / 2 + Math.cos(angle) * r, n.y + 60 + Math.sin(angle) * r);
+      const newN = nodes.find(x => x.id === newId);
+      if (newN) { newN.content = idea; const el = document.getElementById('nd_' + newId); if (el) { const ta = el.querySelector('.node-text-area'); if (ta) ta.value = idea; } }
+      addEdge(nid, 'right', newId, 'left');
+    });
+    toast('✦ ' + parsed.ideas.length + ' ideas created!');
+    dSave();
+  } catch (e) { toast('⚠ Could not expand'); }
+}
+
+// ══════════════════════════════════════════════════════════
+//  AUTO-CONNECT (AI)
+// ══════════════════════════════════════════════════════════
+async function autoConnect() {
+  const sel = [...selectedIds];
+  if (sel.length < 2) { toast('Select 2+ nodes first'); return; }
+  const selNodes = nodes.filter(n => sel.includes(n.id));
+  const desc = selNodes.map(n => `{id:"${n.id}",title:"${n.title}",content:"${(n.content||'').slice(0,80)}"}`).join(',');
+  toast('✦ AI figuring out connections…');
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 400,
+        system: 'Respond ONLY with JSON: {"connections":[{"from":"id1","to":"id2"},…]}. No preamble.',
+        messages: [{ role: 'user', content: `Given these nodes, suggest which ones should be connected based on their content relationship:\n[${desc}]` }]
+      })
+    });
+    const data = await res.json();
+    const raw = data.content?.[0]?.text || '';
+    const parsed = JSON.parse(raw.replace(/```json|```/g, '').trim());
+    pushUndo();
+    let count = 0;
+    parsed.connections.forEach(c => {
+      if (!edges.find(e => e.fromId === c.from && e.toId === c.to)) {
+        addEdge(c.from, 'right', c.to, 'left'); count++;
+      }
+    });
+    toast(`✦ ${count} connections made!`);
+  } catch { toast('⚠ Auto-connect failed'); }
+}
+
+// ══════════════════════════════════════════════════════════
+//  CONTEXT MENU AI ACTIONS
+// ══════════════════════════════════════════════════════════
+async function ctxSummarize() {
+  closeCtxMenu();
+  const n = nodes.find(x => x.id === ctxNodeId);
+  if (!n || n.type === 'ai') return;
+  toast('✦ Summarizing node…');
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 300,
+        messages: [{ role: 'user', content: `Summarize this in 2-3 sentences:\n\n${n.content || n.code || (n.items||[]).map(i=>i.text).join(', ') || n.url}` }]
+      })
+    });
+    const data = await res.json();
+    if (data.content?.[0]?.text) {
+      pushUndo();
+      const newId = mkNode('text', n.x + n.w + 40, n.y);
+      const newN = nodes.find(x => x.id === newId);
+      if (newN) { newN.title = 'Summary'; newN.content = data.content[0].text; const el = document.getElementById('nd_' + newId); if (el) { const ta = el.querySelector('.node-text-area'); if (ta) ta.value = newN.content; } }
+      addEdge(n.id, 'right', newId, 'left');
+      toast('✦ Summary created!');
+    }
+  } catch { toast('⚠ Error'); }
+}
+
+async function ctxExpand() {
+  closeCtxMenu();
+  const n = nodes.find(x => x.id === ctxNodeId);
+  if (!n) return;
+  // Reuse AI expand with this node as context
+  const tmpAiId = mkNode('ai', n.x, n.y + 200);
+  addEdge(n.id, 'right', tmpAiId, 'left');
+  await aiExpand(tmpAiId);
+  // Clean up temp ai node
+  deleteNode(tmpAiId);
+}
+
+// ══════════════════════════════════════════════════════════
+//  VOICE INPUT
+// ══════════════════════════════════════════════════════════
+async function toggleVoice(nid) {
+  const btn = document.getElementById('vbtn_' + nid);
+  if (recordingNodeId === nid) {
+    // stop
+    if (mediaRecorder) mediaRecorder.stop();
+    recordingNodeId = null;
+    if (btn) btn.classList.remove('recording');
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    mediaRecorder = new MediaRecorder(stream);
+    audioChunks = [];
+    recordingNodeId = nid;
+    if (btn) btn.classList.add('recording');
+    mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+    mediaRecorder.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop());
+      const blob = new Blob(audioChunks, { type: 'audio/webm' });
+      const inp = document.getElementById('ainp_' + nid);
+      // Use Web Speech API fallback text since Whisper needs API key separately
+      toast('🎤 Voice recorded — transcription requires Whisper API');
+      if (inp) inp.focus();
+    };
+    mediaRecorder.start();
+    toast('🎤 Recording… click mic to stop');
+  } catch { toast('🎤 Microphone access denied'); }
+}
+
+// ══════════════════════════════════════════════════════════
+//  EDGES
+// ══════════════════════════════════════════════════════════
+function addEdge(fromId, fromSide, toId, toSide) {
+  if (edges.find(e => e.fromId === fromId && e.toId === toId)) return;
+  const e = { id: 'e' + Date.now(), fromId, fromSide, toId, toSide };
+  edges.push(e);
+  renderEdge(e);
+  // refresh ai nodes for context
+  nodes.filter(n => n.type === 'ai' && (n.id === fromId || n.id === toId)).forEach(n => updateNodeEl(n));
+  dSave();
+}
+
+function renderEdge(e) {
+  const path = edgePath(e);
+  if (!path) return;
+  const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  p.setAttribute('d', path);
+  p.id = 'ep_' + e.id;
+  p.className.baseVal = 'edge-path';
+  p.setAttribute('stroke', e.id === selectedEdgeId ? 'var(--amber)' : 'var(--accent)');
+  p.setAttribute('stroke-width', '2');
+  p.setAttribute('fill', 'none');
+  p.setAttribute('opacity', '.65');
+  p.setAttribute('marker-end', e.id === selectedEdgeId ? 'url(#arr-sel)' : 'url(#arr)');
+  p.addEventListener('click', () => { selectedEdgeId = e.id; selectedIds.clear(); refreshSelected(); });
+  p.addEventListener('dblclick', () => { pushUndo(); edges = edges.filter(x => x.id !== e.id); p.remove(); dSave(); });
+  document.getElementById('edges-g').appendChild(p);
+}
+
+function edgePath(e) {
+  const fn = nodes.find(n => n.id === e.fromId), tn = nodes.find(n => n.id === e.toId);
+  if (!fn || !tn) return null;
+  const fEl = document.getElementById('nd_' + e.fromId), tEl = document.getElementById('nd_' + e.toId);
+  const fh = fEl ? fEl.offsetHeight : 80, th = tEl ? tEl.offsetHeight : 80;
+  const fx = fn.x + fn.w, fy = fn.y + fh / 2;
+  const tx = tn.x, ty = tn.y + th / 2;
+  const dx = Math.abs(tx - fx) * 0.55;
+  return `M${fx},${fy} C${fx+dx},${fy} ${tx-dx},${ty} ${tx},${ty}`;
+}
+
+function renderEdges() {
+  document.getElementById('edges-g').innerHTML = '';
+  edges.forEach(e => renderEdge(e));
+}
+
+// ══════════════════════════════════════════════════════════
+//  CONNECT TOOL
+// ══════════════════════════════════════════════════════════
+function startConnect(e, nid, side) {
+  if (tool !== 'connect' && tool !== 'select') return;
+  e.preventDefault(); e.stopPropagation();
+  connectFrom = { nid, side };
+  const n = nodes.find(x => x.id === nid);
+  const el = document.getElementById('nd_' + nid);
+  const h = el ? el.offsetHeight : 80;
+  const sx = side === 'right' ? n.x + n.w : n.x;
+  const sy = n.y + h / 2;
+
+  const onMove = ev => {
+    const pos = s2c(ev.clientX, ev.clientY);
+    showPreview(sx, sy, pos.x, pos.y);
+  };
+  const onUp = ev => {
+    hidePreview();
+    const target = document.elementFromPoint(ev.clientX, ev.clientY);
+    if (target?.classList.contains('port')) {
+      const tnid = target.dataset.nid, tside = target.dataset.side;
+      if (tnid && tnid !== nid) { pushUndo(); addEdge(nid, side, tnid, tside); }
+    }
+    connectFrom = null;
+    window.removeEventListener('mousemove', onMove);
+    window.removeEventListener('mouseup', onUp);
+  };
+  window.addEventListener('mousemove', onMove);
+  window.addEventListener('mouseup', onUp);
+}
+
+function showPreview(x1, y1, x2, y2) {
+  const p = document.getElementById('preview-path');
+  const dx = Math.abs(x2 - x1) * 0.5;
+  p.setAttribute('d', `M${x1},${y1} C${x1+dx},${y1} ${x2-dx},${y2} ${x2},${y2}`);
+  p.style.display = 'block';
+}
+function hidePreview() { document.getElementById('preview-path').style.display = 'none'; }
+
+// ══════════════════════════════════════════════════════════
+//  DRAG NODE
+// ══════════════════════════════════════════════════════════
+function startDragNode(e, n) {
+  if (e.button !== 0 || n.pinned) return;
+  e.preventDefault();
+  draggingNodeId = n.id;
+  if (!selectedIds.has(n.id)) { if (!e.shiftKey) selectedIds.clear(); selectedIds.add(n.id); refreshSelected(); }
+  const pos = s2c(e.clientX, e.clientY);
+  dragOffX = pos.x - n.x; dragOffY = pos.y - n.y;
+
+  // Store offsets for multi-drag
+  const offsets = {};
+  selectedIds.forEach(id => {
+    const sn = nodes.find(x => x.id === id);
+    if (sn) offsets[id] = { dx: sn.x - n.x, dy: sn.y - n.y };
+  });
+
+  const onMove = ev => {
+    const p = s2c(ev.clientX, ev.clientY);
+    const bx = p.x - dragOffX, by = p.y - dragOffY;
+    selectedIds.forEach(id => {
+      const sn = nodes.find(x => x.id === id);
+      if (sn && !sn.pinned) {
+        sn.x = bx + (offsets[id]?.dx || 0);
+        sn.y = by + (offsets[id]?.dy || 0);
+        const el = document.getElementById('nd_' + id);
+        if (el) { el.style.left = sn.x + 'px'; el.style.top = sn.y + 'px'; }
+      }
+    });
+    renderEdges(); updateMinimap();
+  };
+  const onUp = () => {
+    draggingNodeId = null;
+    dSave();
+    window.removeEventListener('mousemove', onMove);
+    window.removeEventListener('mouseup', onUp);
+  };
+  window.addEventListener('mousemove', onMove);
+  window.addEventListener('mouseup', onUp);
+}
+
+// ══════════════════════════════════════════════════════════
+//  CANVAS EVENTS
+// ══════════════════════════════════════════════════════════
+document.getElementById('canvas-wrap').addEventListener('mousedown', e => {
+  if (e.target.closest('.node') || e.target.closest('#topbar') || e.target.closest('#sidebar') || e.target.closest('#minimap')) return;
+
+  if (spaceDown || e.button === 1) {
+    isPanning = true; panSX = e.clientX; panSY = e.clientY; panOX = panX; panOY = panY;
+    document.getElementById('canvas-wrap').style.cursor = 'grabbing';
+    return;
+  }
+
+  const pos = s2c(e.clientX, e.clientY);
+
+  if (tool === 'select') {
+    selectedIds.clear(); selectedEdgeId = null; refreshSelected();
+    // start selection box
+    isSelecting = true; selSX = pos.x; selSY = pos.y;
+    const sb = document.getElementById('sel-box');
+    sb.style.display = 'block'; sb.style.left = pos.x + 'px'; sb.style.top = pos.y + 'px';
+    sb.style.width = '0'; sb.style.height = '0';
+    return;
+  }
+
+  if (['node','check','code','url','image','timer','ai'].includes(tool)) {
+    mkNode(tool === 'node' ? 'text' : tool, pos.x, pos.y);
+    setTool('select');
+  }
+});
+
+document.addEventListener('mousemove', e => {
+  if (isPanning) {
+    panX = panOX + e.clientX - panSX; panY = panOY + e.clientY - panSY;
+    updateTransform();
+  }
+  if (isSelecting) {
+    const pos = s2c(e.clientX, e.clientY);
+    const sb = document.getElementById('sel-box');
+    const x = Math.min(pos.x, selSX), y = Math.min(pos.y, selSY);
+    const w = Math.abs(pos.x - selSX), h = Math.abs(pos.y - selSY);
+    sb.style.left = x + 'px'; sb.style.top = y + 'px';
+    sb.style.width = w + 'px'; sb.style.height = h + 'px';
+    // select nodes in box
+    selectedIds.clear();
+    nodes.forEach(n => {
+      if (n.x < x + w && n.x + n.w > x && n.y < y + h && n.y + 80 > y) selectedIds.add(n.id);
+    });
+    refreshSelected();
+  }
+});
+
+document.addEventListener('mouseup', e => {
+  if (isPanning) {
+    isPanning = false;
+    document.getElementById('canvas-wrap').style.cursor = tool !== 'select' ? 'copy' : 'default';
+    dSave();
+  }
+  if (isSelecting) {
+    isSelecting = false;
+    document.getElementById('sel-box').style.display = 'none';
+  }
+});
+
+document.getElementById('canvas-wrap').addEventListener('wheel', e => {
+  e.preventDefault();
+  const zf = e.deltaY < 0 ? 1.08 : 0.93;
+  const rect = document.getElementById('canvas-wrap').getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  panX = mx - (mx - panX) * zf; panY = my - (my - panY) * zf;
+  scale = Math.max(0.15, Math.min(3.5, scale * zf));
+  updateTransform(); updateZoom(); dSave();
+}, { passive: false });
+
+// paste image
+document.addEventListener('paste', e => {
+  const items = e.clipboardData?.items;
+  if (!items) return;
+  for (const item of items) {
+    if (item.type.startsWith('image/')) {
+      const file = item.getAsFile();
+      const pos = s2c(window.innerWidth / 2, window.innerHeight / 2);
+      const nid = mkNode('image', pos.x, pos.y);
+      const n = nodes.find(x => x.id === nid);
+      const el = document.getElementById('nd_' + nid);
+      if (n && el) loadImg(n, file, el);
+    }
+  }
+});
+
+// ══════════════════════════════════════════════════════════
+//  KEYBOARD
+// ══════════════════════════════════════════════════════════
+document.addEventListener('keydown', e => {
+  const active = document.activeElement;
+  const typing = active && (active.tagName === 'TEXTAREA' || active.tagName === 'INPUT');
+
+  if (e.key === ' ' && !typing) { e.preventDefault(); spaceDown = true; }
+  if (typing) return;
+
+  if (e.key === 'v' || e.key === 'V') setTool('select');
+  if (e.key === 'n' || e.key === 'N') setTool('node');
+  if (e.key === 'a' || e.key === 'A') setTool('ai');
+  if (e.key === 'c' || e.key === 'C') setTool('connect');
+  if (e.key === 'l' || e.key === 'L') setTool('check');
+  if (e.key === 'k' || e.key === 'K') setTool('code');
+  if (e.key === 'u' || e.key === 'U') setTool('url');
+  if (e.key === 'i' || e.key === 'I') setTool('image');
+  if (e.key === 't' || e.key === 'T') setTool('timer');
+  if (e.key === 'f' || e.key === 'F') fitView();
+  if (e.key === 'Escape') { setTool('select'); selectedIds.clear(); selectedEdgeId = null; refreshSelected(); closeCtxMenu(); }
+  if (e.key === 'Delete' || e.key === 'Backspace') deleteSelected();
+  if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) { e.preventDefault(); undoAction(); }
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.key === 'z' && e.shiftKey))) { e.preventDefault(); redoAction(); }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'a') { e.preventDefault(); nodes.forEach(n => selectedIds.add(n.id)); refreshSelected(); }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'd') { e.preventDefault(); [...selectedIds].forEach(id => duplicateNode(id)); }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'g') { e.preventDefault(); groupSelected(); }
+});
+document.addEventListener('keyup', e => { if (e.key === ' ') spaceDown = false; });
+
+// ══════════════════════════════════════════════════════════
+//  NODE OPERATIONS
+// ══════════════════════════════════════════════════════════
+function deleteNode(id) {
+  pushUndo();
+  nodes = nodes.filter(n => n.id !== id);
+  edges = edges.filter(e => e.fromId !== id && e.toId !== id);
+  const el = document.getElementById('nd_' + id);
+  if (el) el.remove();
+  selectedIds.delete(id);
+  renderEdges(); updateMinimap(); dSave();
+}
+
+function deleteSelected() {
+  if (selectedEdgeId) {
+    pushUndo();
+    edges = edges.filter(e => e.id !== selectedEdgeId);
+    selectedEdgeId = null; renderEdges(); dSave(); return;
+  }
+  if (selectedIds.size) {
+    pushUndo();
+    [...selectedIds].forEach(id => {
+      nodes = nodes.filter(n => n.id !== id);
+      edges = edges.filter(e => e.fromId !== id && e.toId !== id);
+      const el = document.getElementById('nd_' + id); if (el) el.remove();
+    });
+    selectedIds.clear(); renderEdges(); updateMinimap(); dSave();
+  }
+}
+
+function duplicateNode(id) {
+  const n = nodes.find(x => x.id === id);
+  if (!n) return;
+  pushUndo();
+  nc++;
+  const copy = JSON.parse(JSON.stringify(n));
+  copy.id = 'n' + nc; copy.x += 30; copy.y += 30;
+  nodes.push(copy);
+  renderNode(copy);
+  dSave();
+}
+
+function togglePin(id) {
+  const n = nodes.find(x => x.id === id);
+  if (n) { n.pinned = !n.pinned; updateNodeEl(n); dSave(); toast(n.pinned ? '📌 Pinned' : 'Unpinned'); }
+}
+
+function updateNodeEl(n) {
+  const old = document.getElementById('nd_' + n.id);
+  const wasSelected = selectedIds.has(n.id);
+  if (old) old.remove();
+  renderNode(n);
+  if (wasSelected) { const el = document.getElementById('nd_' + n.id); if (el) el.classList.add('selected'); }
+}
+
+// ══════════════════════════════════════════════════════════
+//  GROUPS
+// ══════════════════════════════════════════════════════════
+function groupSelected() {
+  if (selectedIds.size < 2) { toast('Select 2+ nodes to group'); return; }
+  pushUndo();
+  const gNodes = nodes.filter(n => selectedIds.has(n.id));
+  const minX = Math.min(...gNodes.map(n => n.x)) - 20;
+  const minY = Math.min(...gNodes.map(n => n.y)) - 30;
+  const maxX = Math.max(...gNodes.map(n => n.x + n.w)) + 20;
+  const maxY = Math.max(...gNodes.map(n => n.y + 200)) + 20;
+  const g = { id: 'g' + Date.now(), x: minX, y: minY, w: maxX - minX, h: maxY - minY, label: 'Group', nodeIds: [...selectedIds] };
+  groups.push(g);
+  renderGroup(g); dSave(); toast('Nodes grouped');
+}
+
+function renderGroup(g) {
+  const el = document.createElement('div');
+  el.className = 'node-group';
+  el.id = 'grp_' + g.id;
+  el.style.cssText = `left:${g.x}px;top:${g.y}px;width:${g.w}px;height:${g.h}px`;
+  el.innerHTML = `<div class="group-label">${esc(g.label)}</div>`;
+  document.getElementById('nodes-layer').insertBefore(el, document.getElementById('nodes-layer').firstChild);
+}
+
+// ══════════════════════════════════════════════════════════
+//  CONTEXT MENU
+// ══════════════════════════════════════════════════════════
+function showCtxMenu(x, y) {
+  const m = document.getElementById('ctx-menu');
+  m.style.display = 'block'; m.style.left = x + 'px'; m.style.top = y + 'px';
+  setTimeout(() => document.addEventListener('click', closeCtxMenu, { once: true }), 0);
+}
+function closeCtxMenu() { document.getElementById('ctx-menu').style.display = 'none'; }
+function ctxPin() { closeCtxMenu(); togglePin(ctxNodeId); }
+function ctxDuplicate() { closeCtxMenu(); duplicateNode(ctxNodeId); }
+function ctxDelete() { closeCtxMenu(); deleteNode(ctxNodeId); }
+function ctxExportNode() {
+  closeCtxMenu();
+  const n = nodes.find(x => x.id === ctxNodeId);
+  if (!n) return;
+  const txt = n.content || n.code || (n.items||[]).map(i=>(i.done?'✓ ':'○ ')+i.text).join('\n') || n.url || '';
+  navigator.clipboard.writeText(txt).then(() => toast('Copied to clipboard'));
+}
+
+// ══════════════════════════════════════════════════════════
+//  PAN / ZOOM
+// ══════════════════════════════════════════════════════════
+function updateTransform() {
+  document.getElementById('nodes-layer').style.transform = `translate(${panX}px,${panY}px) scale(${scale})`;
+  document.getElementById('edges-g').setAttribute('transform', `translate(${panX},${panY}) scale(${scale})`);
+  document.getElementById('preview-path').setAttribute('transform', `translate(${panX},${panY}) scale(${scale})`);
+  updateMinimap();
+}
+function updateZoom() { document.getElementById('zoom-disp').textContent = Math.round(scale * 100) + '%'; }
+function s2c(sx, sy) {
+  const r = document.getElementById('canvas-wrap').getBoundingClientRect();
+  return { x: (sx - r.left - panX) / scale, y: (sy - r.top - panY) / scale };
+}
+
+function fitView() {
+  if (!nodes.length) return;
+  const W = window.innerWidth - 240, H = window.innerHeight;
+  const minX = Math.min(...nodes.map(n => n.x)) - 40;
+  const minY = Math.min(...nodes.map(n => n.y)) - 40;
+  const maxX = Math.max(...nodes.map(n => n.x + n.w)) + 40;
+  const maxY = Math.max(...nodes.map(n => n.y + 150)) + 40;
+  scale = Math.min(1.4, Math.min(W / (maxX - minX), H / (maxY - minY)));
+  panX = (W - (maxX - minX) * scale) / 2 - minX * scale + 240;
+  panY = (H - (maxY - minY) * scale) / 2 - minY * scale;
+  updateTransform(); updateZoom(); dSave();
+}
+
+// ══════════════════════════════════════════════════════════
+//  MINIMAP
+// ══════════════════════════════════════════════════════════
+function updateMinimap() {
+  const canvas = document.getElementById('minimap-canvas');
+  const ctx = canvas.getContext('2d');
+  const W = 180, H = 120;
+  ctx.clearRect(0, 0, W, H);
+  if (!nodes.length) return;
+
+  const minX = Math.min(...nodes.map(n => n.x)) - 20;
+  const minY = Math.min(...nodes.map(n => n.y)) - 20;
+  const maxX = Math.max(...nodes.map(n => n.x + n.w)) + 20;
+  const maxY = Math.max(...nodes.map(n => n.y + 150)) + 20;
+  const scX = W / (maxX - minX), scY = H / (maxY - minY);
+  const sc = Math.min(scX, scY, 1);
+
+  edges.forEach(e => {
+    const fn = nodes.find(n => n.id === e.fromId), tn = nodes.find(n => n.id === e.toId);
+    if (!fn || !tn) return;
+    ctx.strokeStyle = 'rgba(0,212,170,.4)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo((fn.x + fn.w - minX) * sc, (fn.y + 60 - minY) * sc);
+    ctx.lineTo((tn.x - minX) * sc, (tn.y + 60 - minY) * sc);
+    ctx.stroke();
+  });
+
+  nodes.forEach(n => {
+    const x = (n.x - minX) * sc, y = (n.y - minY) * sc;
+    const w = n.w * sc, h = 40 * sc;
+    ctx.fillStyle = n.type === 'ai' ? 'rgba(167,139,250,.5)' : 'rgba(0,212,170,.35)';
+    ctx.beginPath();
+    ctx.roundRect(x, y, Math.max(w, 4), Math.max(h, 4), 2);
+    ctx.fill();
+  });
+
+  // viewport rect
+  const vx = (-panX / scale - minX) * sc;
+  const vy = (-panY / scale - minY) * sc;
+  const vw = (window.innerWidth / scale) * sc;
+  const vh = (window.innerHeight / scale) * sc;
+  const vp = document.getElementById('minimap-viewport');
+  vp.style.left = Math.max(0, vx) + 'px';
+  vp.style.top = Math.max(0, vy) + 'px';
+  vp.style.width = Math.min(vw, W) + 'px';
+  vp.style.height = Math.min(vh, H) + 'px';
+}
+
+// ══════════════════════════════════════════════════════════
+//  GLOBAL SEARCH
+// ══════════════════════════════════════════════════════════
+function globalSearch(q) {
+  const panel = document.getElementById('search-panel');
+  if (!q.trim()) { panel.classList.remove('open'); return; }
+  const results = [];
+  boards.forEach(b => {
+    (b.nodes || []).forEach(n => {
+      const text = n.content || n.code || (n.items||[]).map(i=>i.text).join(' ') || n.url || '';
+      if (text.toLowerCase().includes(q.toLowerCase()) || n.title.toLowerCase().includes(q.toLowerCase())) {
+        results.push({ board: b, node: n, text });
+      }
+    });
+  });
+  if (!results.length) { panel.innerHTML = '<div style="padding:14px;font-family:\'IBM Plex Mono\',monospace;font-size:11px;color:var(--text-dim)">No results</div>'; panel.classList.add('open'); return; }
+  const hi = t => t.replace(new RegExp(q, 'gi'), m => `<span class="sr-highlight">${m}</span>`);
+  panel.innerHTML = results.slice(0, 20).map(r => `
+    <div class="search-result" onclick="jumpToNode('${r.board.id}','${r.node.id}')">
+      <div class="sr-board">${esc(r.board.name)}</div>
+      <div class="sr-text"><b>${hi(esc(r.node.title))}</b> — ${hi(esc(r.text.slice(0, 80)))}</div>
+    </div>`).join('');
+  panel.classList.add('open');
+}
+
+function jumpToNode(boardId, nodeId) {
+  closeSearch();
+  if (boardId !== currentId) selectBoard(boardId);
+  setTimeout(() => {
+    const n = nodes.find(x => x.id === nodeId);
+    if (!n) return;
+    panX = window.innerWidth / 2 - n.x * scale - n.w * scale / 2;
+    panY = window.innerHeight / 2 - n.y * scale - 60 * scale;
+    updateTransform(); updateZoom();
+    selectedIds.clear(); selectedIds.add(nodeId); refreshSelected();
+  }, 100);
+}
+
+function closeSearch() {
+  document.getElementById('search-panel').classList.remove('open');
+  document.getElementById('search-global').value = '';
+}
+
+// ══════════════════════════════════════════════════════════
+//  TEMPLATES
+// ══════════════════════════════════════════════════════════
+const TEMPLATES = [
+  { icon: '🧠', name: 'Brainstorm', desc: 'Central idea + 6 branches', fn: tplBrainstorm },
+  { icon: '📋', name: 'Project Plan', desc: 'Tasks, timeline, AI assistant', fn: tplProject },
+  { icon: '📝', name: 'Meeting Notes', desc: 'Agenda, notes, action items', fn: tplMeeting },
+  { icon: '🔬', name: 'Research', desc: 'Sources, analysis, AI summary', fn: tplResearch },
+  { icon: '🎯', name: 'Goal Setting', desc: 'Goal, milestones, checklist', fn: tplGoal },
+  { icon: '💡', name: 'Blank', desc: 'Start from scratch', fn: () => {} },
+];
+
+function openTemplates() {
+  document.getElementById('modal-title').textContent = 'Choose a Template';
+  document.getElementById('modal-body').innerHTML = `<div class="template-grid">${TEMPLATES.map((t,i)=>`<div class="template-card" onclick="applyTemplate(${i})"><div class="template-icon">${t.icon}</div><div class="template-name">${t.name}</div><div class="template-desc">${t.desc}</div></div>`).join('')}</div>`;
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function applyTemplate(i) {
+  closeModal();
+  createBoard(TEMPLATES[i].name + ' ' + new Date().toLocaleDateString());
+  setTimeout(() => { TEMPLATES[i].fn(); fitView(); }, 100);
+}
+
+function tplBrainstorm() {
+  const cx = 400, cy = 300;
+  const cid = mkNode('text', cx, cy);
+  const cn = nodes.find(x => x.id === cid);
+  if (cn) { cn.title = 'Central Idea'; cn.content = 'Your main topic here…'; const el = document.getElementById('nd_'+cid); if(el){const ta=el.querySelector('.node-text-area');if(ta)ta.value=cn.content;} }
+  const topics = ['Why?','How?','Who?','What?','When?','Where?'];
+  topics.forEach((t, i) => {
+    const a = (i / topics.length) * Math.PI * 2;
+    const nid = mkNode('text', cx + Math.cos(a) * 260, cy + Math.sin(a) * 180);
+    const n = nodes.find(x => x.id === nid);
+    if (n) { n.title = t; const el = document.getElementById('nd_'+nid); if(el){const inp=el.querySelector('.node-title-inp');if(inp)inp.value=t;} }
+    addEdge(cid, 'right', nid, 'left');
+  });
+  const aiid = mkNode('ai', cx + 500, cy - 100);
+  addEdge(cid, 'right', aiid, 'left');
+}
+
+function tplProject() {
+  const tid = mkNode('text', 100, 100); const tn = nodes.find(x=>x.id===tid); if(tn){tn.title='Project';tn.content='Project name and description…';}
+  const cid = mkNode('check', 350, 80); const cn = nodes.find(x=>x.id===cid); if(cn){cn.title='Tasks';cn.items=[{text:'Define requirements',done:false},{text:'Design phase',done:false},{text:'Build MVP',done:false},{text:'Test & review',done:false},{text:'Launch',done:false}];renderChecklist(cn);}
+  const nid = mkNode('text', 620, 80); const nn = nodes.find(x=>x.id===nid); if(nn){nn.title='Notes';nn.content='Key decisions and context…';}
+  const aid = mkNode('ai', 350, 280); const an = nodes.find(x=>x.id===aid); if(an){an.title='Project AI';}
+  const tmid = mkNode('timer', 620, 280);
+  addEdge(tid,'right',cid,'left'); addEdge(cid,'right',nid,'left');
+  addEdge(tid,'right',aid,'left'); addEdge(cid,'right',aid,'left'); addEdge(nid,'right',aid,'left');
+}
+
+function tplMeeting() {
+  const aid = mkNode('text', 80, 100); const an = nodes.find(x=>x.id===aid); if(an){an.title='Agenda';an.content='1. Introductions\n2. Status updates\n3. Blockers\n4. Next steps';}
+  const nid = mkNode('text', 360, 100); const nn = nodes.find(x=>x.id===nid); if(nn){nn.title='Notes';nn.content='';}
+  const cid = mkNode('check', 640, 80); const cn = nodes.find(x=>x.id===cid); if(cn){cn.title='Action Items';cn.items=[];}
+  const aiid = mkNode('ai', 360, 300); const ain = nodes.find(x=>x.id===aiid); if(ain){ain.title='Meeting AI';}
+  addEdge(aid,'right',nid,'left'); addEdge(nid,'right',cid,'left');
+  addEdge(aid,'right',aiid,'left'); addEdge(nid,'right',aiid,'left');
+}
+
+function tplResearch() {
+  const qid = mkNode('text', 80, 100); const qn = nodes.find(x=>x.id===qid); if(qn){qn.title='Research Question';qn.content='What are you researching?';}
+  const s1 = mkNode('url', 80, 280); const s1n = nodes.find(x=>x.id===s1); if(s1n){s1n.title='Source 1';}
+  const s2 = mkNode('url', 80, 420); const s2n = nodes.find(x=>x.id===s2); if(s2n){s2n.title='Source 2';}
+  const anid = mkNode('text', 380, 180); const ann = nodes.find(x=>x.id===anid); if(ann){ann.title='Analysis';ann.content='Key findings…';}
+  const aiid = mkNode('ai', 660, 180); const ain = nodes.find(x=>x.id===aiid); if(ain){ain.title='Research AI';}
+  addEdge(qid,'right',anid,'left'); addEdge(s1,'right',anid,'left'); addEdge(s2,'right',anid,'left'); addEdge(anid,'right',aiid,'left');
+}
+
+function tplGoal() {
+  const gid = mkNode('text', 80, 100); const gn = nodes.find(x=>x.id===gid); if(gn){gn.title='Goal';gn.content='My goal is…';}
+  const mid = mkNode('check', 380, 80); const mn = nodes.find(x=>x.id===mid); if(mn){mn.title='Milestones';mn.items=[{text:'Week 1: Setup',done:false},{text:'Week 2: Progress',done:false},{text:'Week 3: Review',done:false},{text:'Week 4: Complete',done:false}];renderChecklist(mn);}
+  const rid = mkNode('text', 660, 80); const rn = nodes.find(x=>x.id===rid); if(rn){rn.title='Reflection';rn.content='';}
+  const tid = mkNode('timer', 660, 280);
+  const aiid = mkNode('ai', 380, 280); const ain = nodes.find(x=>x.id===aiid); if(ain){ain.title='Accountability AI';}
+  addEdge(gid,'right',mid,'left'); addEdge(mid,'right',rid,'left');
+  addEdge(gid,'right',aiid,'left'); addEdge(mid,'right',aiid,'left');
+}
+
+function closeModal() { document.getElementById('modal-overlay').classList.remove('open'); }
+
+// ══════════════════════════════════════════════════════════
+//  EXPORT
+// ══════════════════════════════════════════════════════════
+async function exportBoard() {
+  toast('Preparing export…');
+  try {
+    const { default: html2canvas } = await import('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.esm.min.js').catch(() => ({ default: null }));
+    if (!html2canvas) { toast('html2canvas not available — try Export Markdown instead'); return; }
+    const el = document.getElementById('canvas-wrap');
+    const cvs = await html2canvas(el, { backgroundColor: '#0b0b0e', scale: 1.5, useCORS: true });
+    const a = document.createElement('a');
+    a.href = cvs.toDataURL('image/png');
+    a.download = (boards.find(b => b.id === currentId)?.name || 'board') + '.png';
+    a.click();
+    toast('Board exported as PNG!');
+  } catch { toast('Export failed — try Markdown export'); }
+}
+
+function exportMarkdown() {
+  const b = boards.find(b => b.id === currentId);
+  if (!b) return;
+  let md = `# ${b.name}\n\n`;
+  nodes.forEach(n => {
+    md += `## ${n.title}\n`;
+    if (n.type === 'text') md += n.content + '\n\n';
+    else if (n.type === 'check') md += (n.items||[]).map(i=>`- [${i.done?'x':' '}] ${i.text}`).join('\n') + '\n\n';
+    else if (n.type === 'code') md += `\`\`\`${n.lang}\n${n.code}\n\`\`\`\n\n`;
+    else if (n.type === 'url') md += `[${n.meta?.title||n.url}](${n.url})\n\n`;
+    else if (n.type === 'ai' && n.messages?.length) {
+      n.messages.forEach(m => { md += `**${m.role === 'user' ? 'You' : 'Claude'}:** ${m.content}\n\n`; });
+    }
+  });
+  const blob = new Blob([md], { type: 'text/markdown' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (b.name || 'board') + '.md';
+  a.click();
+  toast('Exported as Markdown!');
+}
+
+// ══════════════════════════════════════════════════════════
+//  SIDEBAR TOGGLE
+// ══════════════════════════════════════════════════════════
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('collapsed');
+  setTimeout(() => { renderEdges(); updateMinimap(); }, 250);
+}
+
+// ══════════════════════════════════════════════════════════
+//  TOAST
+// ══════════════════════════════════════════════════════════
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+// ══════════════════════════════════════════════════════════
+//  BOOT
+// ══════════════════════════════════════════════════════════
+window.addEventListener('resize', () => { renderEdges(); updateMinimap(); });
+load();
+
+// Seed welcome board
+setTimeout(() => {
+  if (nodes.length === 0) {
+    const cx = (window.innerWidth - 240) / 2, cy = window.innerHeight / 2;
+    const nid = mkNode('text', cx - 320, cy - 80);
+    const n = nodes.find(x => x.id === nid);
+    if (n) { n.title = 'Welcome to NodeBoard'; n.content = 'Click any tool in the toolbar to add nodes.\n\nDrag the ● port dots to connect nodes.\n\nConnect notes to a Claude node for AI-powered context.'; const el=document.getElementById('nd_'+nid);if(el){const ta=el.querySelector('.node-text-area');if(ta)ta.value=n.content;} }
+
+    const cid = mkNode('check', cx - 20, cy - 80);
+    const cn = nodes.find(x => x.id === cid);
+    if (cn) { cn.title = 'Try these'; cn.items=[{text:'Add a Note node (N)',done:false},{text:'Add a Claude node (A)',done:false},{text:'Connect them (C)',done:false},{text:'Chat with context!',done:false},{text:'Try a Template',done:false}]; renderChecklist(cn); }
+
+    const aiid = mkNode('ai', cx + 280, cy - 80);
+    const ain = nodes.find(x => x.id === aiid);
+    if (ain) ain.title = 'Claude';
+
+    addEdge(nid, 'right', cid, 'left');
+    addEdge(cid, 'right', aiid, 'left');
+    addEdge(nid, 'right', aiid, 'left');
+    fitView(); dSave();
+  }
+}, 200);
+</script>
+</body>
+</html>
